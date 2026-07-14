@@ -1,0 +1,8 @@
+package embedding
+import("bytes";"context";"encoding/json";"fmt";"io";"math";"net/http")
+type Client interface{Embed(context.Context,[]string)([][]float64,error)}
+type MockClient struct{Dim int}
+func(c MockClient)Embed(_ context.Context,texts []string)([][]float64,error){dim:=c.Dim;if dim<=0{dim=8};out:=make([][]float64,len(texts));for i,s:=range texts{v:=make([]float64,dim);for _,r:=range s{v[int(r)%dim]++};out[i]=normalize(v)};return out,nil}
+func normalize(v []float64)[]float64{var sum float64;for _,x:=range v{sum+=x*x};if sum==0{return v};n:=math.Sqrt(sum);for i:=range v{v[i]/=n};return v}
+type OpenAICompatibleClient struct{APIKey,BaseURL,Model string;HTTP *http.Client}
+func(c *OpenAICompatibleClient)Embed(ctx context.Context,texts []string)([][]float64,error){b,_:=json.Marshal(struct{Model string `json:"model"`;Input []string `json:"input"`}{c.Model,texts});req,e:=http.NewRequestWithContext(ctx,http.MethodPost,c.BaseURL,bytes.NewReader(b));if e!=nil{return nil,e};req.Header.Set("Content-Type","application/json");if c.APIKey!=""{req.Header.Set("Authorization","Bearer "+c.APIKey)};resp,e:=c.HTTP.Do(req);if e!=nil{return nil,e};defer resp.Body.Close();data,e:=io.ReadAll(io.LimitReader(resp.Body,4<<20));if e!=nil{return nil,e};if resp.StatusCode/100!=2{return nil,fmt.Errorf("embedding status=%d body=%s",resp.StatusCode,data)};var out struct{Data []struct{Embedding []float64 `json:"embedding"`} `json:"data"`};if e:=json.Unmarshal(data,&out);e!=nil{return nil,e};if len(out.Data)!=len(texts){return nil,fmt.Errorf("embedding response count=%d want=%d",len(out.Data),len(texts))};vectors:=make([][]float64,len(out.Data));for i,x:=range out.Data{vectors[i]=x.Embedding};return vectors,nil}

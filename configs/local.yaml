@@ -1,0 +1,22 @@
+server:
+  addr: ":8080"
+llm:
+  mode: "mock"
+  base_url: ""
+  api_key: ""
+  model: "mock-model"
+  timeout: "60s"
+rag:
+  docs_dir: "./docs"
+  top_k: 3
+  mode: "keyword"
+upload:
+  dir: "./uploads"
+  max_size_mb: 20
+knowledge:
+  root_dir: "./knowledge_bases"
+session:
+  max_messages: 30
+tool:
+  http:
+    allow_hosts: ["localhost", "127.0.0.1"]
